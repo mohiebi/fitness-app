@@ -1279,6 +1279,9 @@ export const fa: Record<string, string> = {
     'Navy method calculator.': 'ماشین‌حساب روش نیروی دریایی.',
 
     'Send a request': 'ارسال درخواست',
+    'Load older messages': 'نمایش پیام‌های قدیمی‌تر',
+    'Unable to save the draft on this device.':
+        'ذخیره‌ی پیش‌نویس روی این دستگاه ممکن نشد.',
 
     // First-run guide
     ':done of :total steps': ':done از :total مرحله',

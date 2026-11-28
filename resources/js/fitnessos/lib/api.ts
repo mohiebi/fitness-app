@@ -21,8 +21,11 @@ async function requestJson(
         ...(data ? { body: isForm ? data : JSON.stringify(data) } : {}),
     });
 
-    if (response.redirected && new URL(response.url).pathname === '/login') {
-        window.location.assign(response.url);
+    if (
+        response.status === 401 ||
+        (response.redirected && new URL(response.url).pathname === '/login')
+    ) {
+        window.location.assign('/login');
         throw new Error(t('Your session has expired. Redirecting to login.'));
     }
 

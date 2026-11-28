@@ -58,6 +58,9 @@ test('a trainee who registers from a coach page is sent back to that coach', fun
         'coach' => 'sara',
     ]);
 
+    $this->get('/portal')->assertRedirect(route('verification.notice'));
+    auth()->user()->markEmailAsVerified();
+
     $this->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => Inertia::getVersion()])
         ->get('/portal')
         ->assertHeader('X-Inertia-Location', '/coaches/sara?request=1');

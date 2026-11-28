@@ -8,6 +8,8 @@ import { Textarea } from '@fitnessos/components/ui/textarea';
 import { Slider } from '@fitnessos/components/ui/slider';
 import { Camera } from 'lucide-react';
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { currentEmail } from '@fitnessos/lib/auth';
 import { postJson } from '@fitnessos/lib/api';
 import { sep, t } from '@fitnessos/lib/i18n';
 import { formatNumber } from '@fitnessos/lib/format';
@@ -16,6 +18,8 @@ import { NoCoachCard, useMyCoaching } from '@fitnessos/components/no-coach';
 export const Route = createFileRoute('/app/checkin')({ component: Checkin });
 
 function Checkin() {
+    const queryClient = useQueryClient();
+    const draftKey = `fitnessos-checkin-draft:${currentEmail()}`;
     const { data: coaching, isLoading: loadingCoach } = useMyCoaching();
     const [form, setForm] = useState(() => {
         const empty = {
@@ -31,9 +35,7 @@ function Checkin() {
         try {
             return {
                 ...empty,
-                ...JSON.parse(
-                    localStorage.getItem('fitnessos-checkin-draft') ?? '{}',
-                ),
+                ...JSON.parse(localStorage.getItem(draftKey) ?? '{}'),
             } as typeof empty;
         } catch {
             return empty;
@@ -42,6 +44,7 @@ function Checkin() {
     const [busy, setBusy] = useState(false);
     const [result, setResult] = useState<string | null>(null);
     const submit = async () => {
+        if (busy) return;
         setBusy(true);
         setResult(null);
         try {
@@ -63,7 +66,14 @@ function Checkin() {
                 reflection: '',
                 adjustments: '',
             });
-            localStorage.removeItem('fitnessos-checkin-draft');
+            try {
+                localStorage.removeItem(draftKey);
+            } catch {
+                // A storage restriction must not turn a successful submission into an error.
+            }
+            void queryClient.invalidateQueries({
+                queryKey: ['fitnessos', 'my-checkins'],
+            });
         } catch (cause) {
             setResult(
                 cause instanceof Error
@@ -97,10 +107,14 @@ function Checkin() {
                     <h3 className="mb-4 font-semibold">{t('Metrics')}</h3>
                     <div className="grid gap-4 md:grid-cols-2">
                         <div>
-                            <Label className="mb-2 block">
+                            <Label
+                                htmlFor="checkin-weight"
+                                className="mb-2 block"
+                            >
                                 {t('Weight (kg)')}
                             </Label>
                             <Input
+                                id="checkin-weight"
                                 type="number"
                                 step="0.1"
                                 value={form.weight_kg}
@@ -113,10 +127,14 @@ function Checkin() {
                             />
                         </div>
                         <div>
-                            <Label className="mb-2 block">
+                            <Label
+                                htmlFor="checkin-waist"
+                                className="mb-2 block"
+                            >
                                 {t('Waist (cm)')}
                             </Label>
                             <Input
+                                id="checkin-waist"
                                 type="number"
                                 step="0.1"
                                 value={form.waist_cm}
@@ -129,10 +147,14 @@ function Checkin() {
                             />
                         </div>
                         <div>
-                            <Label className="mb-2 block">
+                            <Label
+                                htmlFor="checkin-sleep"
+                                className="mb-2 block"
+                            >
                                 {t('Average sleep (h)')}
                             </Label>
                             <Input
+                                id="checkin-sleep"
                                 type="number"
                                 step="0.1"
                                 value={form.sleep_hours}
@@ -145,10 +167,14 @@ function Checkin() {
                             />
                         </div>
                         <div>
-                            <Label className="mb-2 block">
+                            <Label
+                                htmlFor="checkin-steps"
+                                className="mb-2 block"
+                            >
                                 {t('Average daily steps')}
                             </Label>
                             <Input
+                                id="checkin-steps"
                                 type="number"
                                 value={form.steps}
                                 onChange={(e) =>
@@ -249,12 +275,21 @@ function Checkin() {
                     <div className="mt-4 flex gap-2">
                         <Button
                             variant="outline"
+                            disabled={busy}
                             onClick={() => {
-                                localStorage.setItem(
-                                    'fitnessos-checkin-draft',
-                                    JSON.stringify(form),
-                                );
-                                setResult(t('Draft saved on this device.'));
+                                try {
+                                    localStorage.setItem(
+                                        draftKey,
+                                        JSON.stringify(form),
+                                    );
+                                    setResult(t('Draft saved on this device.'));
+                                } catch {
+                                    setResult(
+                                        t(
+                                            'Unable to save the draft on this device.',
+                                        ),
+                                    );
+                                }
                             }}
                         >
                             {t('Save draft')}
