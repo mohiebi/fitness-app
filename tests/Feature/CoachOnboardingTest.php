@@ -41,6 +41,9 @@ test('a coach who just registered is sent to the welcome guide once', function (
         'password_confirmation' => 'password', 'role' => 'coach',
     ]);
 
+    $this->get('/portal')->assertRedirect(route('verification.notice'));
+    auth()->user()->markEmailAsVerified();
+
     $this->get('/portal')->assertRedirect('/dashboard/welcome');
     $this->get('/portal')->assertRedirect('/dashboard');
 });

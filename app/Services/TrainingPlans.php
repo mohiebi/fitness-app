@@ -172,8 +172,13 @@ class TrainingPlans
 
     public function activePlanFor(User $trainee): ?WorkoutPlan
     {
+        if ($trainee->coach_id === null) {
+            return null;
+        }
+
         return WorkoutPlan::query()
             ->where('trainee_id', $trainee->id)
+            ->where('coach_id', $trainee->coach_id)
             ->where('status', WorkoutPlan::ACTIVE)
             ->latest('activated_at')
             ->first();

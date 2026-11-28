@@ -129,13 +129,20 @@ class FitnessOsActivityController extends Controller
     public function messages(Request $request, ?int $client = null): JsonResponse
     {
         $recipient = $this->clientFor($request, $client);
+        $data = $request->validate([
+            'before' => ['nullable', 'integer', 'min:1'],
+            'limit' => ['nullable', 'integer', 'between:1,500'],
+        ]);
 
         $messages = DB::table('fitnessos_messages')
             ->where('coach_id', $recipient->coach_id)
             ->where('client_id', $recipient->id)
-            ->oldest()
-            ->limit(500)
+            ->when($data['before'] ?? null, fn ($query, $before) => $query->where('id', '<', $before))
+            ->orderByDesc('id')
+            ->limit((int) ($data['limit'] ?? 500))
             ->get()
+            ->reverse()
+            ->values()
             ->map(fn ($message) => [
                 'id' => $message->id,
                 'from' => $message->sender_id === $recipient->id ? 'client' : 'coach',

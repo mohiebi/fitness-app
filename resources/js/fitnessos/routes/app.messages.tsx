@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { PageHeader } from '@fitnessos/components/app-shell';
 import { Card } from '@fitnessos/components/ui/card';
+import { ChatHistory } from '@fitnessos/components/chat-history';
 import { Button } from '@fitnessos/components/ui/button';
 import { Input } from '@fitnessos/components/ui/input';
 import {
@@ -10,23 +11,16 @@ import {
 } from '@fitnessos/components/ui/avatar';
 import { Send } from 'lucide-react';
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { getJson, postJson } from '@fitnessos/lib/api';
+import { useQueryClient } from '@tanstack/react-query';
+import { postJson } from '@fitnessos/lib/api';
+import { useMessages } from '@fitnessos/lib/messages';
 import { t } from '@fitnessos/lib/i18n';
-import { messageTime } from '@fitnessos/lib/format';
 import { initials } from '@fitnessos/lib/marketplace';
 import { NoCoachCard, useMyCoaching } from '@fitnessos/components/no-coach';
 
 export const Route = createFileRoute('/app/messages')({
     component: ClientMessages,
 });
-
-type Message = {
-    id: number;
-    from: 'client' | 'coach';
-    text: string;
-    sent_at: string;
-};
 
 function ClientMessages() {
     const [draft, setDraft] = useState('');
@@ -35,20 +29,16 @@ function ClientMessages() {
     const queryClient = useQueryClient();
     const { data: coaching, isLoading: loadingCoach } = useMyCoaching();
     const coach = coaching?.active?.coach;
-    const { data: messages = [], isLoading } = useQuery({
-        queryKey: ['fitnessos', 'messages'],
-        queryFn: () => getJson<Message[]>('/fitnessos/messages'),
-        enabled: Boolean(coach),
-    });
+    const chat = useMessages('/fitnessos/messages', Boolean(coach));
     const send = async () => {
-        if (!draft.trim()) return;
+        if (busy || !draft.trim()) return;
         setBusy(true);
         setError(null);
         try {
             await postJson('/fitnessos/messages', { body: draft.trim() });
             setDraft('');
             await queryClient.invalidateQueries({
-                queryKey: ['fitnessos', 'messages'],
+                queryKey: ['fitnessos'],
             });
         } catch (cause) {
             setError(
@@ -95,28 +85,7 @@ function ClientMessages() {
                         </div>
                     </div>
                 </div>
-                <div className="flex-1 space-y-3 overflow-y-auto p-6">
-                    {messages.map((m, i) => (
-                        <div
-                            key={i}
-                            className={`flex ${m.from === 'client' ? 'justify-end' : 'justify-start'}`}
-                        >
-                            <div
-                                className={`max-w-md rounded-2xl px-4 py-2.5 text-sm ${m.from === 'client' ? 'bg-primary text-primary-foreground' : 'bg-secondary'}`}
-                            >
-                                {m.text}
-                                <div className="mt-1 text-[10px] opacity-70">
-                                    {messageTime(m.sent_at)}
-                                </div>
-                            </div>
-                        </div>
-                    ))}
-                    {!isLoading && messages.length === 0 && (
-                        <p className="text-muted-foreground text-sm">
-                            {t('No messages yet. Say hello to your coach.')}
-                        </p>
-                    )}
-                </div>
+                <ChatHistory chat={chat} self="client" />
                 <div className="border-border/60 border-t p-4">
                     {error && (
                         <p
@@ -131,6 +100,7 @@ function ClientMessages() {
                             placeholder={t('Message your coach…')}
                             aria-label={t('Message your coach…')}
                             value={draft}
+                            disabled={busy}
                             onChange={(e) => setDraft(e.target.value)}
                             onKeyDown={(e) => {
                                 if (e.key === 'Enter') void send();

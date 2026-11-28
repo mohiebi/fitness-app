@@ -4,6 +4,8 @@ FitnessOS is a coaching platform built with Laravel and React. Trainees browse p
 
 The public site, coach dashboard, and trainee app live in `resources/js/fitnessos`. Laravel handles authentication, persistence, authorization, and the JSON endpoints used by the frontend. The interface is Persian and right-to-left by default.
 
+See [the coaching functionality checklist](docs/COACHING_READINESS.md) for the current feature inventory, test results and remaining pilot work. Coach and trainee accounts must verify their email before using private coaching features; configure real mail delivery before inviting real users.
+
 ## Requirements
 
 - PHP 8.3 or newer and Composer

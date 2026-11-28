@@ -89,7 +89,14 @@ class WorkoutLogController extends Controller
 
         $sets = $request->collect('sets');
         $exerciseIds = $sets->pluck('exercise_id')->unique();
-        $names = Exercise::query()->whereIn('id', $exerciseIds)->pluck('name', 'id');
+        $available = Exercise::query()->whereIn('id', $exerciseIds);
+        if ($day !== null) {
+            $available->whereIn('id', $day->exercises()->select('exercise_id'));
+        } else {
+            $available->where(fn ($query) => $query->whereNull('coach_id')
+                ->when($trainee->coach_id !== null, fn ($query) => $query->orWhere('coach_id', $trainee->coach_id)));
+        }
+        $names = $available->pluck('name', 'id');
         if ($names->count() !== $exerciseIds->count()) {
             throw ValidationException::withMessages(['sets' => __('One of the exercises is not available.')]);
         }

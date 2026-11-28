@@ -8,6 +8,8 @@ use App\Models\User;
 use App\Services\CoachingLifecycle;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -25,6 +27,12 @@ class FitnessOsClientController extends Controller
             ->keyBy('trainee_id');
 
         $clients = User::query()
+            ->addSelect(['users.*', 'last_checkin_at' => DB::table('fitnessos_checkins')
+                ->select('created_at')
+                ->whereColumn('client_id', 'users.id')
+                ->where('coach_id', $request->user()->id)
+                ->latest('id')
+                ->limit(1)])
             ->where('role', 'client')
             ->where('coach_id', $request->user()->id)
             ->orderBy('name')
@@ -38,7 +46,9 @@ class FitnessOsClientController extends Controller
                 'status' => 'Active',
                 'package' => 'Not set',
                 'progress' => 0,
-                'lastCheckin' => 'No check-in yet',
+                'lastCheckin' => $client->getAttribute('last_checkin_at') !== null
+                    ? Carbon::parse($client->getAttribute('last_checkin_at'))->toIso8601String()
+                    : 'No check-in yet',
                 'notes' => '',
                 'coaching_id' => $coachings->get($client->id)?->id,
                 'started_at' => $coachings->get($client->id)?->started_at?->toIso8601String(),

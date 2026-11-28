@@ -29,7 +29,11 @@ import {
 import { Label } from '@fitnessos/components/ui/label';
 import { getJson, postJson } from '@fitnessos/lib/api';
 import { t } from '@fitnessos/lib/i18n';
-import { formatDate, formatNumber } from '@fitnessos/lib/format';
+import {
+    formatDate,
+    formatNumber,
+    formatRelative,
+} from '@fitnessos/lib/format';
 import { labelFrom, goals } from '@fitnessos/lib/marketplace';
 
 export const Route = createFileRoute('/dashboard/clients/')({
@@ -234,7 +238,7 @@ function ClientsList() {
                                     <TableCell className="text-muted-foreground text-sm">
                                         {c.lastCheckin === 'No check-in yet'
                                             ? t('No check-in yet')
-                                            : c.lastCheckin}
+                                            : formatRelative(c.lastCheckin)}
                                     </TableCell>
                                 </TableRow>
                             ))}

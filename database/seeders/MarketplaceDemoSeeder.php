@@ -11,6 +11,7 @@ use App\Models\WorkoutLog;
 use App\Models\WorkoutPlan;
 use App\Services\CoachingLifecycle;
 use App\Services\CoachReviews;
+use App\Services\CoachSubscriptions;
 use App\Services\TrainingPlans;
 use Illuminate\Database\Seeder;
 
@@ -39,6 +40,7 @@ class MarketplaceDemoSeeder extends Seeder
                 ['email' => "{$slug}@fitnessos.test"],
                 ['name' => $name, 'password' => 'password', 'role' => 'coach', 'email_verified_at' => now()],
             );
+            app(CoachSubscriptions::class)->for($user);
 
             $profile = CoachProfile::query()->updateOrCreate(['user_id' => $user->id], [
                 'slug' => $slug,

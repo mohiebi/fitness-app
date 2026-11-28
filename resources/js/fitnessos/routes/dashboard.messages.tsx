@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Send, Search } from 'lucide-react';
 import { Card } from '@fitnessos/components/ui/card';
+import { ChatHistory } from '@fitnessos/components/chat-history';
 import { Button } from '@fitnessos/components/ui/button';
 import { Input } from '@fitnessos/components/ui/input';
 import { Avatar, AvatarFallback } from '@fitnessos/components/ui/avatar';
@@ -10,7 +11,8 @@ import { AiDraftButton, AiDraftNotice } from '@fitnessos/components/ai-draft';
 import { Textarea } from '@fitnessos/components/ui/textarea';
 import { approveDraft, discardDraft } from '@fitnessos/lib/ai';
 import { getJson, postJson } from '@fitnessos/lib/api';
-import { formatRelative, messageTime } from '@fitnessos/lib/format';
+import { formatRelative } from '@fitnessos/lib/format';
+import { useMessages } from '@fitnessos/lib/messages';
 import { t } from '@fitnessos/lib/i18n';
 import { initials } from '@fitnessos/lib/marketplace';
 
@@ -32,13 +34,6 @@ type Conversation = {
     last_at: string | null;
     unread: number;
 };
-type Message = {
-    id: number;
-    from: 'client' | 'coach';
-    text: string;
-    sent_at: string;
-};
-
 function Messages() {
     const { client } = Route.useSearch();
     const [active, setActive] = useState<string | null>(client ?? null);
@@ -49,21 +44,26 @@ function Messages() {
     const [sending, setSending] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const queryClient = useQueryClient();
-    const { data: conversations = [], isLoading } = useQuery({
+    const {
+        data: conversations = [],
+        isLoading,
+        error: listError,
+        refetch,
+    } = useQuery({
         queryKey: ['fitnessos', 'conversations'],
         queryFn: () => getJson<Conversation[]>('/fitnessos/conversations'),
+        refetchInterval: 10_000,
     });
     const selected = active ?? conversations[0]?.id;
     const chat = conversations.find(
         (conversation) => conversation.id === selected,
     );
-    const { data: messages = [] } = useQuery({
-        queryKey: ['fitnessos', 'messages', selected],
-        queryFn: () => getJson<Message[]>(`/fitnessos/messages/${selected}`),
-        enabled: Boolean(chat),
-    });
+    const history = useMessages(
+        `/fitnessos/messages/${selected}`,
+        Boolean(chat),
+    );
     const send = async () => {
-        if (!selected || !draft.trim()) return;
+        if (sending || !selected || !draft.trim()) return;
         setSending(true);
         setError(null);
         try {
@@ -80,14 +80,7 @@ function Messages() {
                 });
             }
             setDraft('');
-            await Promise.all([
-                queryClient.invalidateQueries({
-                    queryKey: ['fitnessos', 'messages', selected],
-                }),
-                queryClient.invalidateQueries({
-                    queryKey: ['fitnessos', 'conversations'],
-                }),
-            ]);
+            await queryClient.invalidateQueries({ queryKey: ['fitnessos'] });
         } catch (cause) {
             setError(
                 cause instanceof Error
@@ -113,6 +106,21 @@ function Messages() {
                     />
                 </div>
                 <div className="flex-1 overflow-y-auto">
+                    {listError && (
+                        <div
+                            role="alert"
+                            className="text-destructive p-4 text-sm"
+                        >
+                            <p>{listError.message}</p>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => void refetch()}
+                            >
+                                {t('Try again')}
+                            </Button>
+                        </div>
+                    )}
                     {conversations
                         .filter((conversation) =>
                             conversation.name
@@ -122,6 +130,7 @@ function Messages() {
                         .map((conversation) => (
                             <button
                                 key={conversation.id}
+                                disabled={sending}
                                 onClick={() => {
                                     setActive(conversation.id);
                                     setDraft('');
@@ -153,7 +162,7 @@ function Messages() {
                                 </div>
                             </button>
                         ))}
-                    {!isLoading && conversations.length === 0 && (
+                    {!isLoading && !listError && conversations.length === 0 && (
                         <p className="text-muted-foreground p-4 text-sm">
                             {t(
                                 'Accept a request or add a trainee to start a conversation.',
@@ -163,7 +172,7 @@ function Messages() {
                 </div>
             </Card>
 
-            <Card className="border-border/60 bg-card shadow-card-premium flex flex-col">
+            <Card className="border-border/60 bg-card shadow-card-premium flex min-h-0 flex-col overflow-hidden">
                 {chat ? (
                     <>
                         <div className="border-border/60 flex items-center gap-3 border-b p-4">
@@ -174,28 +183,11 @@ function Messages() {
                             </Avatar>
                             <div className="font-semibold">{chat.name}</div>
                         </div>
-                        <div className="flex-1 space-y-3 overflow-y-auto p-6">
-                            {messages.map((message) => (
-                                <div
-                                    key={message.id}
-                                    className={`flex ${message.from === 'coach' ? 'justify-end' : 'justify-start'}`}
-                                >
-                                    <div
-                                        className={`max-w-md rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap ${message.from === 'coach' ? 'bg-primary text-primary-foreground' : 'bg-secondary'}`}
-                                    >
-                                        {message.text}
-                                        <div className="mt-1 text-[10px] opacity-70">
-                                            {messageTime(message.sent_at)}
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
-                            {messages.length === 0 && (
-                                <p className="text-muted-foreground text-sm">
-                                    {t('No messages yet.')}
-                                </p>
-                            )}
-                        </div>
+                        <ChatHistory
+                            key={selected}
+                            chat={history}
+                            self="coach"
+                        />
                         <div className="border-border/60 border-t p-4">
                             {error && (
                                 <p
@@ -232,6 +224,7 @@ function Messages() {
                                     placeholder={t('Type a message…')}
                                     aria-label={t('Type a message…')}
                                     value={draft}
+                                    disabled={sending}
                                     onChange={(event) =>
                                         setDraft(event.target.value)
                                     }

@@ -26,7 +26,7 @@ test('new users can register', function () {
     $response->assertRedirect(route('portal', absolute: false));
 });
 
-test('Inertia registration opens the coach welcome guide', function () {
+test('Inertia registration asks for email verification before opening the coach welcome guide', function () {
     $this->get(route('register'))->assertOk();
 
     $response = $this->followingRedirects()->withHeaders([
@@ -41,6 +41,9 @@ test('Inertia registration opens the coach welcome guide', function () {
     ]);
 
     $this->assertAuthenticated();
-    $response->assertStatus(409)
+    $response->assertOk()->assertJsonPath('component', 'auth/verify-email');
+
+    auth()->user()->markEmailAsVerified();
+    $this->get('/portal')->assertStatus(409)
         ->assertHeader('X-Inertia-Location', '/dashboard/welcome');
 });
