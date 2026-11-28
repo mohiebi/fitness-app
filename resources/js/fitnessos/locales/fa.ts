@@ -1323,4 +1323,79 @@ export const fa: Record<string, string> = {
     'Get your first trainee': 'اولین شاگردت را بگیر',
     'Share your profile link, or add a trainee you already coach.':
         'لینک پروفایلت را به اشتراک بگذار یا شاگردی را که از قبل داری اضافه کن.',
+    'Choose a valid trainee capacity.': 'ظرفیت معتبر شاگردان را انتخاب کنید.',
+    'Payment pricing is not configured. Please contact support.':
+        'قیمت‌گذاری پرداخت تنظیم نشده است. با پشتیبانی تماس بگیرید.',
+    'Choose capacity for at least your current active trainees.':
+        'ظرفیت انتخابی باید حداقل برابر تعداد شاگردان فعال فعلی شما باشد.',
+    'You can renew your current capacity now. To change capacity before this paid period ends, contact support.':
+        'اکنون می‌توانید ظرفیت فعلی را تمدید کنید. برای تغییر ظرفیت پیش از پایان دوره‌ی پرداخت‌شده، با پشتیبانی تماس بگیرید.',
+    'Finish or cancel your existing payment before starting another.':
+        'پیش از شروع پرداخت جدید، پرداخت فعلی را تکمیل یا لغو کنید.',
+    'Choose a period between 1 and 365 days.':
+        'دوره‌ای بین ۱ تا ۳۶۵ روز انتخاب کنید.',
+    'The receipt could not be saved. Please try again.':
+        'ذخیره‌ی رسید ممکن نشد. دوباره تلاش کنید.',
+    'This payment is no longer waiting for a receipt.':
+        'این پرداخت دیگر در انتظار دریافت رسید نیست.',
+    'Only payments waiting for a receipt can be canceled.':
+        'فقط پرداخت‌های در انتظار رسید قابل لغو هستند.',
+    'Receipt submitted for review.': 'رسید برای بررسی ارسال شد.',
+    'This payment is not waiting for review.':
+        'این پرداخت در انتظار بررسی نیست.',
+    'This payment was already reviewed.': 'این پرداخت قبلاً بررسی شده است.',
+    'This payment is already linked to a chat or under review. Open Billing for its status.':
+        'این پرداخت به گفتگویی متصل شده یا در حال بررسی است. وضعیت آن را در صفحه‌ی اشتراک ببینید.',
+    'Capacity: :count active trainees': 'ظرفیت: :count شاگرد فعال',
+    'Choose a custom trainee count in the dashboard. The 10-trainee bundle costs the price of 8.':
+        'تعداد دلخواه شاگرد را در داشبورد انتخاب کنید. بسته‌ی ۱۰ شاگرد به قیمت ۸ شاگرد است.',
+    'Per trainee': 'به‌ازای هر شاگرد',
+    '10-trainee bundle': 'بسته‌ی ۱۰ شاگرد',
+    'Pay for trainee capacity with a card-to-card transfer. No automatic renewal.':
+        'هزینه‌ی ظرفیت شاگردان را کارت‌به‌کارت پرداخت کنید. تمدید خودکار وجود ندارد.',
+    'Until :date': 'تا :date',
+    ':days days left': ':days روز باقی‌مانده',
+    'Ending a coaching relationship frees a trainee slot. Your existing trainees remain accessible if your subscription expires.':
+        'پایان همکاری با یک شاگرد، یک جای ظرفیت را آزاد می‌کند. پس از پایان اشتراک هم به شاگردان فعلی دسترسی دارید.',
+    ':count trainee slots': ':count جای شاگرد',
+    'Capacity is activated only after an administrator checks and approves your transfer receipt.':
+        'ظرفیت فقط پس از بررسی و تأیید رسید انتقال توسط مدیر فعال می‌شود.',
+    'Transfer the exact amount to this card':
+        'مبلغ دقیق را به این کارت انتقال دهید',
+    'Card-to-card payment is not configured. Please contact support.':
+        'پرداخت کارت‌به‌کارت هنوز تنظیم نشده است. با پشتیبانی تماس بگیرید.',
+    'Transfer receipt': 'رسید انتقال',
+    'JPEG, PNG or PDF, up to 5 MB. Receipts are private.':
+        'فایل JPEG، PNG یا PDF تا ۵ مگابایت. رسیدها خصوصی هستند.',
+    'Submit receipt': 'ارسال رسید',
+    'Send the receipt through Telegram instead': 'ارسال رسید از طریق تلگرام',
+    'Your receipt is under review. This page updates automatically.':
+        'رسید شما در حال بررسی است. این صفحه خودکار به‌روزرسانی می‌شود.',
+    'Download receipt': 'دریافت رسید',
+    'Choose trainee capacity': 'انتخاب ظرفیت شاگردان',
+    'Each purchase covers :days days.': 'هر خرید برای :days روز است.',
+    '10 trainee slots for the price of 8. Save 20%.':
+        'ظرفیت ۱۰ شاگرد به قیمت ۸ شاگرد. ۲۰٪ صرفه‌جویی.',
+    'For each trainee slot per billing period.':
+        'برای هر جای شاگرد در هر دوره‌ی پرداخت.',
+    'Number of trainee slots': 'تعداد جای شاگرد',
+    'Total for :days days': 'مبلغ کل برای :days روز',
+    'Renewing the same capacity adds a full period after your current paid period ends.':
+        'تمدید با همان ظرفیت، یک دوره‌ی کامل به پایان دوره‌ی پرداخت‌شده‌ی فعلی اضافه می‌کند.',
+    'Get transfer details': 'دریافت اطلاعات انتقال',
+    'Review note': 'یادداشت بررسی',
+    'Payment reviews': 'بررسی پرداخت‌ها',
+    'Check card-to-card transfers before activating coach capacity.':
+        'پیش از فعال‌کردن ظرفیت مربی، انتقال‌های کارت‌به‌کارت را بررسی کنید.',
+    ':count payments': ':count پرداخت',
+    'Add a reason before rejecting a receipt.':
+        'پیش از رد رسید، دلیل را بنویسید.',
+    'Confirm you checked the transfer and received the exact payment amount.':
+        'تأیید می‌کنید که انتقال را بررسی کرده‌اید و مبلغ دقیق پرداخت دریافت شده است؟',
+    'No payments in this queue.': 'پرداختی در این صف نیست.',
+    'Legacy subscription': 'اشتراک قبلی',
+    'Receipt submitted through Telegram. Check it in the admin Telegram chat.':
+        'رسید از تلگرام ارسال شده است. آن را در گفتگوی تلگرام مدیر بررسی کنید.',
+    'Approve payment': 'تأیید پرداخت',
+    'Reject payment': 'رد پرداخت',
 };

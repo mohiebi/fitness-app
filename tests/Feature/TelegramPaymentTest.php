@@ -7,14 +7,14 @@ use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
     fakeTelegram();
-    config(['fitnessos.telegram.bot_username' => 'FitnessOSPayBot', 'fitnessos.plans.starter.price' => 490000]);
+    config(['fitnessos.telegram.bot_username' => 'FitnessOSPayBot', 'fitnessos.trainee_price' => 299000]);
 
     $this->coach = User::factory()->publishedCoach()->create(['name' => 'Sara', 'email' => 'sara@example.com']);
 });
 
-function startPayment(User $coach, string $plan = 'starter'): array
+function startPayment(User $coach, string $plan = 'per_trainee'): array
 {
-    return test()->actingAs($coach)->postJson('/fitnessos/billing/payments', ['plan' => $plan])->assertCreated()->json();
+    return test()->actingAs($coach)->postJson('/fitnessos/billing/payments', ['plan' => $plan, 'method' => 'telegram'])->assertCreated()->json();
 }
 
 test('a coach starts a Telegram payment and gets a deep link; the open payment is reused', function () {
@@ -24,7 +24,7 @@ test('a coach starts a Telegram payment and gets a deep link; the open payment i
         ->assertJsonPath('open_payment', null);
 
     $payment = startPayment($this->coach);
-    expect($payment['amount'])->toBe(490000);
+    expect($payment['amount'])->toBe(299000);
     expect($payment['telegram_url'])->toBe('https://t.me/FitnessOSPayBot?start=pay_'.$payment['reference']);
 
     expect(startPayment($this->coach)['id'])->toBe($payment['id']);
@@ -42,7 +42,7 @@ test('full flow: start, receipt, admin approval extends the subscription once', 
     telegramUpdate(['update_id' => 1, 'message' => ['chat' => ['id' => 555], 'text' => '/start pay_'.$payment['reference']]])->assertNoContent();
     Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/sendMessage')
         && $request['chat_id'] === '555'
-        && str_contains($request['text'], '490,000')
+        && str_contains($request['text'], '299,000')
         && str_contains($request['text'], '6037-9911-1111-2222'));
 
     telegramUpdate(['update_id' => 2, 'message' => ['chat' => ['id' => 555], 'photo' => [
@@ -65,7 +65,7 @@ test('full flow: start, receipt, admin approval extends the subscription once', 
     $subscription = $this->coach->subscription()->first();
     expect($stored->fresh()->status)->toBe(SubscriptionPayment::PAID);
     expect($stored->fresh()->reviewed_by)->toBe('telegram:boss');
-    expect($subscription->plan)->toBe('starter');
+    expect($subscription->plan)->toBe('per_trainee');
     expect($subscription->onTrial())->toBeFalse();
     $paidUntil = $subscription->paid_until;
     Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/sendMessage') && $request['chat_id'] === '555' && str_contains($request['text'], $paidUntil->toDateString()));
@@ -113,7 +113,7 @@ test('without the bot configured, coaches are told to contact support', function
     config(['fitnessos.telegram.bot_token' => null]);
 
     $this->actingAs($this->coach)->getJson('/fitnessos/billing')->assertJsonPath('telegram_enabled', false);
-    $this->actingAs($this->coach)->postJson('/fitnessos/billing/payments', ['plan' => 'starter'])->assertStatus(503);
+    $this->actingAs($this->coach)->postJson('/fitnessos/billing/payments', ['plan' => 'per_trainee', 'method' => 'telegram'])->assertStatus(503);
 
     $trainee = User::factory()->trainee()->create();
     $this->actingAs($trainee)->getJson('/fitnessos/billing')->assertForbidden();
@@ -130,7 +130,7 @@ test('Persian bot messages use Persian digits and the Jalali calendar', function
     telegramUpdate(['update_id' => 1, 'message' => ['chat' => ['id' => 42], 'text' => '/start pay_'.$payment['reference']]]);
 
     Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/sendMessage')
-        && str_contains($request['text'], '۴۹۰٬۰۰۰')
+        && str_contains($request['text'], '۲۹۹٬۰۰۰')
         && str_contains($request['text'], '۳۰'));
 });
 

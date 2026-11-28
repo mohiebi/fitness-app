@@ -11,7 +11,14 @@ export type BillingPayment = {
     amount: number;
     period_days: number;
     status: PaymentStatus;
-    method: 'telegram' | 'manual';
+    method: 'telegram' | 'manual' | 'card_transfer';
+    trainee_limit: number | null;
+    quantity: number | null;
+    unit_price: number | null;
+    submitted_at: string | null;
+    review_note: string | null;
+    has_receipt: boolean;
+    receipt_url: string | null;
     reference: string;
     created_at: string | null;
     paid_at: string | null;
@@ -36,6 +43,9 @@ export type Billing = {
     }[];
     period_days: number;
     telegram_enabled: boolean;
+    unit_price: number;
+    card_transfer_enabled: boolean;
+    payment_card: { number: string; holder: string } | null;
     open_payment: (BillingPayment & { telegram_url: string | null }) | null;
     payments: BillingPayment[];
 };
