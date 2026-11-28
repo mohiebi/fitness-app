@@ -35,7 +35,7 @@ import { NotificationBell } from '@fitnessos/components/notification-bell';
 import { useIsDesktop } from '@fitnessos/hooks/use-mobile';
 import { LogoMark } from '@fitnessos/components/logo-mark';
 import { cn } from '@fitnessos/lib/utils';
-import { currentUser } from '@fitnessos/lib/auth';
+import { currentRole, currentUser } from '@fitnessos/lib/auth';
 import { getJson } from '@fitnessos/lib/api';
 import { t } from '@fitnessos/lib/i18n';
 import { initials } from '@fitnessos/lib/marketplace';
@@ -53,7 +53,6 @@ type NavGroup = { label?: string; items: NavItem[] };
 const previewPaths = new Set([
     '/dashboard/nutrition',
     '/dashboard/progress',
-    '/dashboard/payments',
     '/dashboard/content',
     '/dashboard/settings',
     '/app/nutrition',
@@ -204,11 +203,15 @@ function navFor(
                         label: t('Calendar'),
                         icon: Calendar,
                     },
-                    {
-                        to: '/dashboard/payments',
-                        label: t('Payments'),
-                        icon: CreditCard,
-                    },
+                    ...(currentRole() === 'admin'
+                        ? [
+                              {
+                                  to: '/dashboard/payments',
+                                  label: t('Payment reviews'),
+                                  icon: CreditCard,
+                              },
+                          ]
+                        : []),
                     {
                         to: '/dashboard/reports',
                         label: t('Reports'),

@@ -17,7 +17,20 @@ return [
 
     'period_days' => 30,
 
+    'trainee_price' => (int) env('FITNESSOS_TRAINEE_PRICE', 299000),
+
     'plans' => [
+        'per_trainee' => [
+            'name' => 'Per trainee',
+            'price' => (int) env('FITNESSOS_TRAINEE_PRICE', 299000),
+            'max_trainees' => 1,
+        ],
+        'bundle_10' => [
+            'name' => '10-trainee bundle',
+            'price' => 8 * (int) env('FITNESSOS_TRAINEE_PRICE', 299000),
+            'max_trainees' => 10,
+        ],
+        // Retained for existing subscriptions and historic payments, not new checkout.
         'starter' => [
             'name' => 'Starter',
             'price' => (int) env('FITNESSOS_STARTER_PRICE', 490000),
@@ -34,7 +47,7 @@ return [
     'review_min_days' => 14,
 
     // Plan used during the free trial.
-    'trial_plan' => 'pro',
+    'trial_plan' => 'bundle_10',
 
     /*
     |--------------------------------------------------------------------------

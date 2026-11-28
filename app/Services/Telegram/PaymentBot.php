@@ -53,13 +53,22 @@ class PaymentBot
      */
     public function instructions(SubscriptionPayment $payment, string $chatId): void
     {
-        $payment->update(['telegram_chat_id' => $chatId]);
+        $claimed = SubscriptionPayment::query()->whereKey($payment->id)->where('status', SubscriptionPayment::PENDING)
+            ->where(fn ($query) => $query->whereNull('telegram_chat_id')->orWhere('telegram_chat_id', $chatId))
+            ->update(['telegram_chat_id' => $chatId]);
+        if ($claimed !== 1) {
+            $this->telegram->sendMessage($chatId, __('This payment is already linked to a chat or under review. Open Billing for its status.'));
+
+            return;
+        }
+        $payment->refresh();
         $plan = $this->subscriptions->plans()[$payment->plan];
 
         $this->telegram->sendMessage($chatId, implode('
 ', [
             __('FitnessOS subscription: :plan plan, :days days', ['plan' => __($plan['name']), 'days' => LocalFormat::number($payment->period_days)]),
             __('Amount: :amount toman', ['amount' => LocalFormat::number($payment->amount)]),
+            __('Capacity: :count active trainees', ['count' => LocalFormat::number($payment->trainee_limit ?? $plan['max_trainees'] ?? 0)]),
             '',
             __('Please transfer the amount to this card:'),
             '<code>'.e((string) config('fitnessos.payment_card.number')).'</code>',
@@ -105,13 +114,18 @@ class PaymentBot
             return;
         }
 
-        $this->payments->attachReceipt($payment, $chatId, $receipt['type'].':'.$receipt['file_id']);
+        if (! $this->payments->attachReceipt($payment, $chatId, $receipt['type'].':'.$receipt['file_id'])) {
+            $this->telegram->sendMessage($chatId, __('This payment is no longer waiting for a receipt.'));
+
+            return;
+        }
         $coach = $payment->coach;
 
         $forward = $receipt['type'] === 'photo' ? $this->telegram->sendPhoto(...) : $this->telegram->sendDocument(...);
         $forward($this->adminChatId(), $receipt['file_id'], implode("\n", [
             '💳 '.e($coach->name).' ('.e($coach->email).')',
             __('Plan: :plan for :days days', ['plan' => $this->planName($payment), 'days' => LocalFormat::number($payment->period_days)]),
+            __('Capacity: :count active trainees', ['count' => LocalFormat::number($payment->trainee_limit ?? 0)]),
             __('Amount: :amount toman', ['amount' => LocalFormat::number($payment->amount)]),
             __('Reference: :reference', ['reference' => '<code>'.$payment->reference.'</code>']),
         ]), [[

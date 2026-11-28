@@ -28,10 +28,10 @@ class BillingScreen extends Screen
     {
         $coach = $chat->coach();
         $subscription = $this->subscriptions->for($coach);
-        $plans = $this->subscriptions->plans();
+        $plans = $this->subscriptions->purchasePlans();
         $lines = ['💳 <b>'.__('Your subscription').'</b>', ''];
 
-        $planName = Trans::text($plans[$subscription->plan]['name'] ?? $subscription->plan);
+        $planName = Trans::text($this->subscriptions->plans()[$subscription->plan]['name'] ?? $subscription->plan);
         $ends = $subscription->endsAt();
 
         if (! $subscription->isActive()) {
@@ -63,7 +63,7 @@ class BillingScreen extends Screen
 
             if ($open->status === SubscriptionPayment::PENDING) {
                 $rows[] = Tg::row([
-                    Tg::button(__('💳 Show card details'), 'bill:pay:'.$open->plan),
+                    Tg::button(__('💳 Show card details'), 'bill:pay:'.$open->plan.':'.($open->quantity ?? 1)),
                     Tg::button(__('✖️ Cancel payment'), 'bill:cancel:'.$open->id),
                 ]);
             }
@@ -71,11 +71,16 @@ class BillingScreen extends Screen
             $lines[] = '';
             $lines[] = __('Renew for :days days (paid in advance, no automatic renewal):', ['days' => LocalFormat::number((int) config('fitnessos.period_days'))]);
             foreach ($plans as $key => $plan) {
+                $quantity = $key === 'per_trainee'
+                    ? max(1, $coach->coachProfile?->activeClientCount() ?? 0, $subscription->isActive() && ! $subscription->onTrial() ? ($subscription->maxTrainees() ?? 1) : 1)
+                    : 1;
+                $amount = $key === 'per_trainee' ? $plan['price'] * $quantity : $plan['price'];
                 $rows[] = Tg::row([Tg::button(
-                    __(':plan — :price toman', ['plan' => Trans::text($plan['name']), 'price' => LocalFormat::number($plan['price'])]),
-                    'bill:pay:'.$key,
+                    __(':plan — :price toman', ['plan' => Trans::text($plan['name']), 'price' => LocalFormat::number($amount)]),
+                    'bill:pay:'.$key.':'.$quantity,
                 )]);
             }
+            $lines[] = __('Choose a custom trainee count in the dashboard. The 10-trainee bundle costs the price of 8.');
         } else {
             $lines[] = '';
             $lines[] = __('Online payment is not available yet. Please contact support to renew.');
@@ -89,21 +94,21 @@ class BillingScreen extends Screen
     public function tap(BotChat $chat, string $action, array $args): void
     {
         match ($action) {
-            'pay' => $this->pay($chat, (string) ($args[0] ?? '')),
+            'pay' => $this->pay($chat, (string) ($args[0] ?? ''), (int) ($args[1] ?? 1)),
             'cancel' => $this->cancel($chat, (int) ($args[0] ?? 0)),
             default => $this->show($chat),
         };
     }
 
-    private function pay(BotChat $chat, string $plan): void
+    private function pay(BotChat $chat, string $plan, int $quantity): void
     {
-        if (! $this->canPay() || ! array_key_exists($plan, $this->subscriptions->plans())) {
+        if (! $this->canPay() || ! array_key_exists($plan, $this->subscriptions->purchasePlans())) {
             $chat->toast = __('Online payment is not available yet. Please contact support to renew.');
 
             return;
         }
 
-        $payment = $this->payments->start($chat->coach(), $plan);
+        $payment = $this->payments->start($chat->coach(), $plan, $quantity);
         $this->paymentBot->instructions($payment, $chat->id());
         $this->show($chat);
     }
@@ -125,6 +130,7 @@ class BillingScreen extends Screen
 
     private function canPay(): bool
     {
-        return (string) config('fitnessos.payment_card.number') !== '';
+        return (string) config('fitnessos.payment_card.number') !== '' && (string) config('fitnessos.payment_card.holder') !== ''
+            && (int) config('fitnessos.trainee_price') > 0;
     }
 }
