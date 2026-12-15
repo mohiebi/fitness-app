@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronRight, Plus, Video } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { PageHeader } from '@fitnessos/components/app-shell';
 import { NoCoachCard, useMyCoaching } from '@fitnessos/components/no-coach';
 import {
@@ -15,6 +15,17 @@ import { Label } from '@fitnessos/components/ui/label';
 import { Slider } from '@fitnessos/components/ui/slider';
 import { Textarea } from '@fitnessos/components/ui/textarea';
 import { deleteJson, getJson, postJson } from '@fitnessos/lib/api';
+import { currentEmail } from '@fitnessos/lib/auth';
+import {
+    clearWorkoutDraft,
+    completedWorkoutSets,
+    newWorkoutSession,
+    readWorkoutDraft,
+    saveWorkoutDraft,
+    workoutDraftContext,
+    type SetDraft,
+    type WorkoutSessionDraft,
+} from '@fitnessos/lib/workout-session';
 import {
     formatDate,
     formatNumber,
@@ -62,6 +73,7 @@ function Workout() {
     if (data.plan && day) {
         return (
             <SessionLogger
+                key={`${currentEmail()}:${data.plan.id}:${day.id}:${workoutDraftContext(currentEmail(), data.plan.id, day).signature}`}
                 plan={data.plan}
                 day={day}
                 lastLog={day.id ? data.last_logs[day.id] : undefined}
@@ -182,8 +194,6 @@ function DayCard({
     );
 }
 
-type SetDraft = { reps: string; weight: string; completed: boolean };
-
 function SessionLogger({
     plan,
     day,
@@ -195,30 +205,32 @@ function SessionLogger({
 }) {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
-    // Prefill from the last time this day was done, then from the plan targets.
-    const [sets, setSets] = useState<SetDraft[][]>(() =>
-        day.exercises.map((item) => {
-            const previous = (lastLog?.sets ?? []).filter(
-                (set) => set.exercise_id === item.exercise.id,
-            );
-            return Array.from({ length: item.sets }, (_, index) => ({
-                reps: previous[index]?.reps?.toString() ?? '',
-                weight:
-                    previous[index]?.weight_kg?.toString() ??
-                    item.target_weight_kg?.toString() ??
-                    '',
-                completed: false,
-            }));
-        }),
+    const context = useMemo(
+        () => workoutDraftContext(currentEmail(), plan.id, day),
+        [plan.id, day],
     );
-    const [effort, setEffort] = useState(7);
-    const [duration, setDuration] = useState('');
-    const [notes, setNotes] = useState('');
-    const [performedOn, setPerformedOn] = useState(() =>
-        new Date().toLocaleDateString('en-CA'),
+    const [restored] = useState(() => readWorkoutDraft(context));
+    const [session, setSession] = useState<WorkoutSessionDraft>(
+        () => restored ?? newWorkoutSession(day, lastLog),
     );
+    const { sets, effort, duration, notes, performedOn } = session;
+    const finished = useRef(false);
+    const [storageAvailable, setStorageAvailable] = useState(true);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (!finished.current) {
+            setStorageAvailable(saveWorkoutDraft(context, session));
+        }
+    }, [context, session]);
+
+    const setSets = (update: (current: SetDraft[][]) => SetDraft[][]) =>
+        setSession((current) => ({ ...current, sets: update(current.sets) }));
+    const updateSession = <K extends keyof WorkoutSessionDraft>(
+        field: K,
+        value: WorkoutSessionDraft[K],
+    ) => setSession((current) => ({ ...current, [field]: value }));
 
     const updateSet = (
         exerciseIndex: number,
@@ -239,21 +251,11 @@ function SessionLogger({
 
     const submit = async (event: FormEvent) => {
         event.preventDefault();
+        if (busy) return;
         setBusy(true);
         setError(null);
         try {
-            const payloadSets = day.exercises.flatMap((item, exerciseIndex) =>
-                sets[exerciseIndex]
-                    .map((set, setIndex) => ({
-                        exercise_id: item.exercise.id,
-                        set_number: setIndex + 1,
-                        reps: set.reps === '' ? null : Number(set.reps),
-                        weight_kg:
-                            set.weight === '' ? null : Number(set.weight),
-                        completed: set.completed,
-                    }))
-                    .filter((set) => set.completed || set.reps !== null),
-            );
+            const payloadSets = completedWorkoutSets(day, sets);
             if (payloadSets.length === 0) {
                 setError(t('Tick at least one set you finished.'));
                 setBusy(false);
@@ -267,6 +269,8 @@ function SessionLogger({
                 notes: notes.trim() || null,
                 sets: payloadSets,
             });
+            finished.current = true;
+            clearWorkoutDraft(context);
             await Promise.all([
                 queryClient.invalidateQueries({
                     queryKey: ['fitnessos', 'my-plan'],
@@ -295,6 +299,18 @@ function SessionLogger({
                     'Enter reps and weight, and tick each set when it is done.',
                 )}
             />
+
+            <p role="status" className="text-muted-foreground text-sm">
+                {!storageAvailable
+                    ? t(
+                          'This browser cannot save your workout draft. Keep this page open until you finish.',
+                      )
+                    : restored
+                      ? t(
+                            'Your unfinished workout was restored. Changes are saved in this browser.',
+                        )
+                      : t('Your unfinished workout is saved in this browser.')}
+            </p>
 
             {day.exercises.map((item, exerciseIndex) => (
                 <Card key={item.id} className="flex flex-col gap-3 p-5">
@@ -440,7 +456,9 @@ function SessionLogger({
                         min={1}
                         max={10}
                         step={1}
-                        onValueChange={(value) => setEffort(value[0])}
+                        onValueChange={(value) =>
+                            updateSession('effort', value[0])
+                        }
                     />
                 </div>
                 <div className="grid gap-1.5">
@@ -450,7 +468,9 @@ function SessionLogger({
                         type="date"
                         value={performedOn}
                         max={new Date().toLocaleDateString('en-CA')}
-                        onChange={(event) => setPerformedOn(event.target.value)}
+                        onChange={(event) =>
+                            updateSession('performedOn', event.target.value)
+                        }
                     />
                 </div>
                 <div className="grid gap-1.5">
@@ -461,7 +481,9 @@ function SessionLogger({
                         min={1}
                         max={600}
                         value={duration}
-                        onChange={(event) => setDuration(event.target.value)}
+                        onChange={(event) =>
+                            updateSession('duration', event.target.value)
+                        }
                     />
                 </div>
                 <div className="grid gap-1.5 sm:col-span-2">
@@ -475,7 +497,9 @@ function SessionLogger({
                         placeholder={t(
                             'How did it feel? Any pain or anything that was too easy?',
                         )}
-                        onChange={(event) => setNotes(event.target.value)}
+                        onChange={(event) =>
+                            updateSession('notes', event.target.value)
+                        }
                     />
                 </div>
             </Card>
@@ -486,7 +510,11 @@ function SessionLogger({
                 </p>
             )}
             <div className="flex flex-wrap gap-2">
-                <Button type="submit" size="lg" disabled={busy}>
+                <Button
+                    type="submit"
+                    size="lg"
+                    disabled={busy || completedCount === 0}
+                >
                     {busy
                         ? t('Saving…')
                         : t('Finish workout (:count sets)', {
@@ -497,11 +525,30 @@ function SessionLogger({
                     type="button"
                     size="lg"
                     variant="ghost"
+                    disabled={busy}
                     onClick={() =>
                         void navigate({ to: '/app/workout', search: {} })
                     }
                 >
-                    {t('Cancel')}
+                    {t('Back to workouts')}
+                </Button>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => {
+                        if (
+                            !window.confirm(
+                                t('Discard this unfinished workout?'),
+                            )
+                        )
+                            return;
+                        finished.current = true;
+                        clearWorkoutDraft(context);
+                        void navigate({ to: '/app/workout', search: {} });
+                    }}
+                >
+                    {t('Discard workout draft')}
                 </Button>
             </div>
         </form>

@@ -17,6 +17,7 @@ use App\Http\Controllers\FitnessOsPortalController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OnboardingController;
+use App\Http\Controllers\PaymentReviewController;
 use App\Http\Controllers\TelegramController;
 use App\Http\Controllers\TraineeProfileController;
 use App\Http\Controllers\WorkoutLogController;
@@ -55,6 +56,9 @@ Route::middleware(['auth', 'verified', 'throttle:240,1,account'])->group(functio
     Route::post('fitnessos/notifications/read', [NotificationController::class, 'read']);
 
     Route::get('fitnessos/contact-messages', [FitnessOsInquiryController::class, 'contactMessages'])->middleware('fitness.role:admin');
+    Route::get('fitnessos/billing/reviews', [PaymentReviewController::class, 'index'])->middleware('fitness.role:admin');
+    Route::post('fitnessos/billing/reviews/{payment}', [PaymentReviewController::class, 'review'])
+        ->middleware(['fitness.role:admin', 'throttle:30,1,payment-reviews']);
 
     Route::middleware('fitness.role:coach')->group(function () {
         Route::get('fitnessos/clients', [FitnessOsClientController::class, 'index']);
@@ -81,6 +85,8 @@ Route::middleware(['auth', 'verified', 'throttle:240,1,account'])->group(functio
         Route::get('fitnessos/billing', [BillingController::class, 'show']);
         Route::post('fitnessos/billing/payments', [BillingController::class, 'store'])->middleware('throttle:10,1,billing-payments');
         Route::post('fitnessos/billing/payments/{payment}/cancel', [BillingController::class, 'cancel']);
+        Route::post('fitnessos/billing/payments/{payment}/receipt', [BillingController::class, 'upload'])->middleware('throttle:10,1,billing-receipts');
+        Route::get('fitnessos/billing/payments/{payment}/receipt', [BillingController::class, 'receipt']);
         Route::get('fitnessos/telegram', [TelegramController::class, 'show']);
         Route::post('fitnessos/telegram/link', [TelegramController::class, 'link'])->middleware('throttle:10,1,telegram-link');
         Route::put('fitnessos/telegram', [TelegramController::class, 'update']);

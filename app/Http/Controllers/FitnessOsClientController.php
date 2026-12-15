@@ -72,12 +72,12 @@ class FitnessOsClientController extends Controller
                 : __('You have reached your maximum number of trainees.')]);
         }
 
-        $client = User::create([
-            ...$data,
-            'password' => Str::random(40),
-            'role' => 'client',
-        ]);
-        $lifecycle->startDirect($request->user(), $client);
+        $client = DB::transaction(function () use ($data, $request, $lifecycle): User {
+            $client = User::create([...$data, 'password' => Str::random(40), 'role' => 'client']);
+            $lifecycle->startDirect($request->user(), $client);
+
+            return $client;
+        });
 
         try {
             $mailStatus = Password::sendResetLink(['email' => $client->email]);

@@ -4,6 +4,8 @@ FitnessOS is a coaching platform built with Laravel and React. Trainees browse p
 
 The public site, coach dashboard, and trainee app live in `resources/js/fitnessos`. Laravel handles authentication, persistence, authorization, and the JSON endpoints used by the frontend. The interface is Persian and right-to-left by default.
 
+For diagrams, screen maps, design principles and a feature-by-feature implementation overview, read the [visual app guide](docs/APP_GUIDE.md).
+
 See [the coaching functionality checklist](docs/COACHING_READINESS.md) for the current feature inventory, test results and remaining pilot work. Coach and trainee accounts must verify their email before using private coaching features; configure real mail delivery before inviting real users.
 
 ## Requirements
@@ -82,6 +84,7 @@ Public pages include `/`, `/coaches`, `/coaches/{slug}`, `/about`, `/resources`,
 - A plan belongs to a coach and, optionally, a trainee. A plan without a trainee is a template. Coaches build plans at `/dashboard/workouts`, can start a trainee's plan from a template, and activate it. A trainee has one active plan; activating a new one archives the previous one.
 - Saving a plan updates days and exercises in place when they keep their ids, so logged sessions stay linked to them.
 - Trainees follow the active plan at `/app/workout` and log each set. Sessions store a copy of the exercise names, so history survives plan edits and deletion, and sessions stay with the trainee after coaching ends.
+- Only sets explicitly marked done in the workout logger are submitted. The server drops unchecked sets and rejects sessions with none completed. Unfinished workouts are saved in this browser per account, plan and workout day, including reps, weights, completion flags and session details. Returning or refreshing restores the draft; saving or explicitly discarding removes it. Changed exercise prescriptions do not reuse an incompatible draft, and unavailable browser storage shows a warning.
 - Adherence compares sessions logged in each rolling 7-day window with the number of training days in the active plan. Coaches see it, with recent sessions, in the Training tab of a trainee's page.
 
 ### AI assistant (coaches only)
@@ -96,17 +99,19 @@ The assistant drafts chat replies, check-in feedback and training plans for a co
 - The model sees a briefing with the trainee's first name, intake, active plan, and recent check-ins, workouts and chat, and nothing else (no email or account details). Every draft, including failures, is stored in `ai_drafts` with the model and token counts.
 - The code lives in `app/Services/Ai`: `CoachAssistant` handles drafting, approval and limits, `TraineeBriefing` builds the context, and `OpenAiDraftModel` (or `ClaudeDraftModel`) makes the API call. Tests replace the `DraftModel` binding with a fake, so they never call the API.
 
-### Coach subscriptions and Telegram payments
+### Coach subscriptions and card-to-card payments
 
-- Coaches pay FitnessOS for 30-day periods. Plans, prices (toman) and limits live in `config/fitnessos.php`: Starter (up to 10 active trainees) and Pro (unlimited), with prices set by `FITNESSOS_STARTER_PRICE` and `FITNESSOS_PRO_PRICE`. New coaches get a trial (`FITNESSOS_TRIAL_DAYS`, default 14) on Pro.
+- Coaches pay FitnessOS for trainee capacity in 30-day periods. One slot costs **299,000 toman** (`FITNESSOS_TRAINEE_PRICE`); the **10-trainee bundle costs 2,392,000 toman**, exactly the price of eight slots. Coaches select individual slots or the bundle. New coaches get a 14-day trial with capacity for 10 trainees. Existing Starter/Pro subscriptions keep their legacy limits until they expire.
 - A coach whose trial or paid period has ended is hidden from the directory and can't accept or add new trainees. Their current trainees keep working with them. Coaches manage this at `/dashboard/billing`, and the dashboard warns five days before the end.
-- Payments go through a Telegram bot, with this app as the bot's backend:
+- The dashboard at `/dashboard/billing` supports card-to-card transfers without Telegram. A coach gets an order with the server-calculated amount, transfers to `PAYMENT_CARD_NUMBER` / `PAYMENT_CARD_HOLDER`, and uploads a private JPEG, PNG or PDF receipt (up to 5 MB). An admin checks the actual bank transfer, then approves or rejects it at `/dashboard/payments`. Approval activates the stored capacity once; rejection requires a reason. The normal coach's old `/dashboard/payments` address redirects to billing. See [payment behavior and setup](docs/PAYMENTS.md).
+- Renewing the same capacity carries unused paid days forward. Capacity changes during an active paid period currently go through support; checkout does not silently discard existing time or grant a larger capacity for an old price. A coach cannot buy fewer slots than their active trainee count.
+- Telegram is an optional receipt-submission and review route:
     1. The coach taps **Pay with Telegram**, and the app creates a pending payment and opens `t.me/<bot>?start=pay_<reference>`.
     2. The bot replies with the amount and the card to transfer to (`PAYMENT_CARD_NUMBER`, `PAYMENT_CARD_HOLDER`).
     3. The coach sends a photo or PDF of the receipt, and the bot forwards it to the admin chat (`TELEGRAM_ADMIN_CHAT_ID`) with **Approve** and **Reject** buttons.
     4. Approving extends the subscription once and tells the coach in Telegram and in the app.
 - Setup: create a bot with @BotFather. Set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, a random `TELEGRAM_WEBHOOK_SECRET` and the admin chat id. Then run `php artisan migrate` and `php artisan fitnessos:telegram:webhook`, which needs a public HTTPS `APP_URL` (or pass the site address, or set `TELEGRAM_WEBHOOK_DOMAIN`). The bot runs on [defstudio/telegraph](https://docs.defstudio.it/telegraph), which owns the webhook at `/telegraph/{bot token}/webhook`, the Bot API client and the keyboards; the handler in `app/Telegram/CoachWebhookHandler.php` passes each update to the app's own bot. The webhook only accepts requests carrying the secret token (Telegraph doesn't check it, so `VerifyTelegramSecret` does).
-- Without the bot, billing tells coaches to contact support. `php artisan fitnessos:payments:confirm <reference>` confirms a payment checked by hand, and `php artisan fitnessos:subscription:grant <email> <plan> --days=30` records a manual payment.
+- Set the payment card number and holder to enable dashboard checkout. `php artisan fitnessos:payments:confirm <reference>` confirms a transfer already checked by hand. `php artisan fitnessos:subscription:grant <email> per_trainee --quantity=3 --days=30` records a manually verified transfer for three slots; use `bundle_10` for the ten-slot bundle.
 
 ### The Telegram coach bot
 

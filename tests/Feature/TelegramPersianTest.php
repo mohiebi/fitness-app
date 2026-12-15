@@ -46,7 +46,7 @@ test('a stranger is answered in Persian too', function () {
 });
 
 test('buttons and pop-ups are Persian, including the admin payment approval', function () {
-    $payment = test()->actingAs($this->coach)->postJson('/fitnessos/billing/payments', ['plan' => 'starter'])->assertCreated()->json();
+    $payment = test()->actingAs($this->coach)->postJson('/fitnessos/billing/payments', ['plan' => 'per_trainee', 'method' => 'telegram'])->assertCreated()->json();
     chatText('4242', '/start pay_'.$payment['reference']);
     telegramUpdate(['message' => ['chat' => ['id' => 4242, 'type' => 'private'], 'photo' => [['file_id' => 'receipt']]]]);
 

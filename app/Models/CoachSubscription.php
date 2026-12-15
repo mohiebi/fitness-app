@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $id
  * @property int $coach_id
  * @property string $plan
+ * @property int|null $trainee_limit
  * @property CarbonInterface|null $trial_ends_at
  * @property CarbonInterface|null $paid_until
  * @property CarbonInterface|null $reminded_at
@@ -22,6 +23,7 @@ class CoachSubscription extends Model
     protected function casts(): array
     {
         return [
+            'trainee_limit' => 'integer',
             'trial_ends_at' => 'datetime',
             'paid_until' => 'datetime',
             'reminded_at' => 'datetime',
@@ -63,6 +65,10 @@ class CoachSubscription extends Model
 
     public function maxTrainees(): ?int
     {
+        if ($this->trainee_limit !== null) {
+            return $this->trainee_limit;
+        }
+
         $max = config("fitnessos.plans.{$this->plan}.max_trainees");
 
         return is_int($max) ? $max : null;

@@ -17,7 +17,8 @@ test('new coaches start a trial on the trial plan', function () {
 
     $subscription = User::query()->where('email', 'sara@example.com')->firstOrFail()->subscription;
     expect($subscription->onTrial())->toBeTrue();
-    expect($subscription->plan)->toBe('pro');
+    expect($subscription->plan)->toBe('bundle_10');
+    expect($subscription->maxTrainees())->toBe(10);
     expect($subscription->isActive())->toBeTrue();
     expect($subscription->trial_ends_at->isAfter(now()->addDays(13)))->toBeTrue();
 });

@@ -1,206 +1,270 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '@fitnessos/components/app-shell';
-import { StatCard } from '@fitnessos/components/stat-card';
 import { Card } from '@fitnessos/components/ui/card';
-import { Badge } from '@fitnessos/components/ui/badge';
 import { Button } from '@fitnessos/components/ui/button';
+import { Badge } from '@fitnessos/components/ui/badge';
+import { Label } from '@fitnessos/components/ui/label';
+import { Textarea } from '@fitnessos/components/ui/textarea';
+import { currentRole } from '@fitnessos/lib/auth';
+import { getJson, postJson } from '@fitnessos/lib/api';
 import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@fitnessos/components/ui/table';
-import { revenueSeries, clients } from '@fitnessos/lib/mock-data';
-import {
-    formatNumber,
-    formatToman,
-    localizeNumbers,
-} from '@fitnessos/lib/format';
-import {
-    DollarSign,
-    TrendingUp,
-    RefreshCcw,
-    AlertCircle,
-    Download,
-} from 'lucide-react';
-import {
-    Area,
-    AreaChart,
-    ResponsiveContainer,
-    XAxis,
-    YAxis,
-    Tooltip,
-    CartesianGrid,
-} from 'recharts';
-
+    type BillingPayment,
+    paymentStatusLabels,
+} from '@fitnessos/lib/billing';
+import { formatDate, formatNumber, formatToman } from '@fitnessos/lib/format';
 import { t } from '@fitnessos/lib/i18n';
+
 export const Route = createFileRoute('/dashboard/payments')({
-    component: Payments,
+    beforeLoad: () => {
+        if (currentRole() !== 'admin')
+            throw redirect({ to: '/dashboard/billing' });
+    },
+    component: PaymentReviews,
 });
 
-// Sample figures, in toman.
-const payments = clients.slice(0, 6).map((c, i) => ({
-    client: c.name,
-    avatar: c.avatar,
-    amount: [1_990_000, 3_990_000, 1_990_000, 990_000, 1_990_000, 3_990_000][i],
-    status: ['Paid', 'Paid', 'Pending', 'Failed', 'Paid', 'Paid'][i],
-    date: ['Nov 1', 'Nov 1', 'Nov 3', 'Oct 28', 'Oct 30', 'Oct 25'][i],
-}));
+type ReviewPayment = BillingPayment & {
+    coach: { name: string; email: string };
+    telegram_receipt: boolean;
+};
+type ReviewPage = {
+    data: ReviewPayment[];
+    meta: { current_page: number; last_page: number; total: number };
+};
 
-function Payments() {
-    const series = revenueSeries.map((point) => ({ ...point, m: t(point.m) }));
+function PaymentReviews() {
+    const queryClient = useQueryClient();
+    const [status, setStatus] = useState('submitted');
+    const [page, setPage] = useState(1);
+    const [notes, setNotes] = useState<Record<number, string>>({});
+    const [busy, setBusy] = useState<number | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const query = useQuery({
+        queryKey: ['fitnessos', 'payment-reviews', status, page],
+        queryFn: () =>
+            getJson<ReviewPage>(
+                '/fitnessos/billing/reviews?status=' + status + '&page=' + page,
+            ),
+        refetchInterval: 10_000,
+    });
+
+    const review = async (
+        payment: ReviewPayment,
+        decision: 'approve' | 'reject',
+    ) => {
+        if (busy !== null) return;
+        setError(null);
+        const note = notes[payment.id]?.trim() ?? '';
+        if (decision === 'reject' && !note) {
+            setError(t('Add a reason before rejecting a receipt.'));
+            return;
+        }
+        if (
+            decision === 'approve' &&
+            !window.confirm(
+                t(
+                    'Confirm you checked the transfer and received the exact payment amount.',
+                ),
+            )
+        )
+            return;
+        setBusy(payment.id);
+        try {
+            await postJson('/fitnessos/billing/reviews/' + payment.id, {
+                decision,
+                note: note || null,
+            });
+            await queryClient.invalidateQueries({ queryKey: ['fitnessos'] });
+        } catch (cause) {
+            setError(
+                cause instanceof Error
+                    ? cause.message
+                    : t('The request failed.'),
+            );
+        } finally {
+            setBusy(null);
+        }
+    };
 
     return (
-        <div>
+        <div className="flex max-w-5xl flex-col gap-5">
             <PageHeader
-                title={t('Payments')}
-                description={t('Track revenue, subscriptions and invoices.')}
-                actions={
-                    <Button variant="outline">
-                        <Download className="me-2 h-4 w-4" />
-                        {t('Export CSV')}
-                    </Button>
-                }
+                title={t('Payment reviews')}
+                description={t(
+                    'Check card-to-card transfers before activating coach capacity.',
+                )}
             />
-
-            <div className="grid gap-4 md:grid-cols-4">
-                <StatCard
-                    label={t('MRR')}
-                    value={formatToman(42_180_000)}
-                    delta={localizeNumbers('+18%')}
-                    trend="up"
-                    icon={DollarSign}
-                />
-                <StatCard
-                    label={t('LTV')}
-                    value={formatToman(2_840_000)}
-                    delta={localizeNumbers('+9%')}
-                    trend="up"
-                    icon={TrendingUp}
-                />
-                <StatCard
-                    label={t('Churn')}
-                    value={localizeNumbers('3.2%')}
-                    delta={localizeNumbers('-0.8%')}
-                    trend="up"
-                    icon={RefreshCcw}
-                />
-                <StatCard
-                    label={t('Failed payments')}
-                    value={1}
-                    delta={t('needs action')}
-                    trend="down"
-                    icon={AlertCircle}
-                />
+            <div className="flex flex-wrap items-center gap-3">
+                <Label htmlFor="review-status">{t('Status')}</Label>
+                <select
+                    id="review-status"
+                    value={status}
+                    onChange={(event) => {
+                        setStatus(event.target.value);
+                        setPage(1);
+                    }}
+                    className="border-border bg-background rounded-lg border p-2"
+                >
+                    {(['submitted', 'paid', 'rejected'] as const).map(
+                        (value) => (
+                            <option key={value} value={value}>
+                                {t(paymentStatusLabels[value])}
+                            </option>
+                        ),
+                    )}
+                </select>
+                {query.data && (
+                    <span className="text-muted-foreground text-sm">
+                        {t(':count payments', {
+                            count: formatNumber(query.data.meta.total),
+                        })}
+                    </span>
+                )}
             </div>
-
-            <Card className="border-border/60 bg-card shadow-card-premium mt-6 p-6">
-                <h3 className="mb-4 font-semibold">{t('Revenue trend')}</h3>
-                <p className="text-muted-foreground mb-2 text-xs">
-                    {t('In millions of toman')}
+            {error && (
+                <p role="alert" className="text-destructive">
+                    {error}
                 </p>
-                <div className="h-64">
-                    <ResponsiveContainer>
-                        <AreaChart data={series}>
-                            <defs>
-                                <linearGradient
-                                    id="p"
-                                    x1="0"
-                                    y1="0"
-                                    x2="0"
-                                    y2="1"
-                                >
-                                    <stop
-                                        offset="0%"
-                                        stopColor="var(--color-chart-1)"
-                                        stopOpacity={0.5}
-                                    />
-                                    <stop
-                                        offset="100%"
-                                        stopColor="var(--color-chart-1)"
-                                        stopOpacity={0}
-                                    />
-                                </linearGradient>
-                            </defs>
-                            <CartesianGrid
-                                stroke="var(--color-border)"
-                                strokeDasharray="3 3"
-                                vertical={false}
-                            />
-                            <XAxis
-                                dataKey="m"
-                                stroke="var(--color-muted-foreground)"
-                                fontSize={12}
-                            />
-                            <YAxis
-                                stroke="var(--color-muted-foreground)"
-                                fontSize={12}
-                                tickFormatter={(v: number) =>
-                                    formatNumber(v / 1000)
-                                }
-                            />
-                            <Tooltip
-                                formatter={(v) => formatNumber(Number(v))}
-                                contentStyle={{
-                                    background: 'var(--color-popover)',
-                                    border: '1px solid var(--color-border)',
-                                    borderRadius: 12,
-                                }}
-                            />
-                            <Area
-                                dataKey="revenue"
-                                stroke="var(--color-chart-1)"
-                                fill="url(#p)"
-                                strokeWidth={2}
-                            />
-                        </AreaChart>
-                    </ResponsiveContainer>
+            )}
+            {query.error && (
+                <div role="alert">
+                    <p>{query.error.message}</p>
+                    <Button onClick={() => void query.refetch()}>
+                        {t('Try again')}
+                    </Button>
                 </div>
-            </Card>
-
-            <Card className="border-border/60 bg-card shadow-card-premium mt-6 p-6">
-                <h3 className="mb-4 font-semibold">
-                    {t('Recent transactions')}
-                </h3>
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>{t('Client')}</TableHead>
-                            <TableHead>{t('Amount')}</TableHead>
-                            <TableHead>{t('Status')}</TableHead>
-                            <TableHead>{t('Date')}</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {payments.map((p) => (
-                            <TableRow key={p.client + p.date}>
-                                <TableCell className="font-medium">
-                                    {t(p.client)}
-                                </TableCell>
-                                <TableCell>{formatToman(p.amount)}</TableCell>
-                                <TableCell>
-                                    <Badge
-                                        className={
-                                            p.status === 'Paid'
-                                                ? 'bg-primary/15 text-primary'
-                                                : p.status === 'Pending'
-                                                  ? 'bg-chart-3/20 text-chart-3'
-                                                  : 'bg-destructive/15 text-destructive'
-                                        }
-                                    >
-                                        {t(p.status)}
-                                    </Badge>
-                                </TableCell>
-                                <TableCell className="text-muted-foreground">
-                                    {t(p.date)}
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            </Card>
+            )}
+            {query.isLoading && <p>{t('Loading…')}</p>}
+            {query.data?.data.length === 0 && (
+                <Card className="text-muted-foreground p-6">
+                    {t('No payments in this queue.')}
+                </Card>
+            )}
+            {query.data?.data.map((payment) => (
+                <Card key={payment.id} className="flex flex-col gap-4 p-6">
+                    <div className="flex flex-wrap justify-between gap-3">
+                        <div>
+                            <h2 className="text-lg font-semibold">
+                                {payment.coach.name}
+                            </h2>
+                            <p
+                                dir="ltr"
+                                className="text-muted-foreground text-start text-sm"
+                            >
+                                {payment.coach.email}
+                            </p>
+                        </div>
+                        <div>
+                            <strong>{formatToman(payment.amount)}</strong>
+                            <p className="text-muted-foreground text-sm">
+                                {payment.trainee_limit === null
+                                    ? t('Legacy subscription')
+                                    : t(':count trainee slots', {
+                                          count: formatNumber(
+                                              payment.trainee_limit,
+                                          ),
+                                      })}
+                            </p>
+                        </div>
+                        <Badge variant="secondary">
+                            {t(paymentStatusLabels[payment.status])}
+                        </Badge>
+                    </div>
+                    <p dir="ltr" className="font-mono text-sm">
+                        {payment.reference}
+                    </p>
+                    {payment.submitted_at && (
+                        <p className="text-muted-foreground text-sm">
+                            {formatDate(payment.submitted_at)}
+                        </p>
+                    )}
+                    {payment.receipt_url ? (
+                        <a
+                            className="text-primary self-start underline"
+                            href={payment.receipt_url}
+                        >
+                            {t('Download receipt')}
+                        </a>
+                    ) : (
+                        payment.telegram_receipt && (
+                            <p className="text-muted-foreground text-sm">
+                                {t(
+                                    'Receipt submitted through Telegram. Check it in the admin Telegram chat.',
+                                )}
+                            </p>
+                        )
+                    )}
+                    {payment.status === 'submitted' ? (
+                        <>
+                            <div className="grid gap-2">
+                                <Label htmlFor={'review-note-' + payment.id}>
+                                    {t('Review note')}
+                                </Label>
+                                <Textarea
+                                    id={'review-note-' + payment.id}
+                                    value={notes[payment.id] ?? ''}
+                                    maxLength={1000}
+                                    disabled={busy !== null}
+                                    onChange={(event) =>
+                                        setNotes({
+                                            ...notes,
+                                            [payment.id]: event.target.value,
+                                        })
+                                    }
+                                />
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                                <Button
+                                    disabled={busy !== null}
+                                    onClick={() =>
+                                        void review(payment, 'approve')
+                                    }
+                                >
+                                    {t('Approve payment')}
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    disabled={busy !== null}
+                                    onClick={() =>
+                                        void review(payment, 'reject')
+                                    }
+                                >
+                                    {t('Reject payment')}
+                                </Button>
+                            </div>
+                        </>
+                    ) : (
+                        payment.review_note && (
+                            <p className="text-muted-foreground text-sm">
+                                {payment.review_note}
+                            </p>
+                        )
+                    )}
+                </Card>
+            ))}
+            {query.data && query.data.meta.last_page > 1 && (
+                <div className="flex items-center gap-3">
+                    <Button
+                        variant="outline"
+                        disabled={page <= 1}
+                        onClick={() => setPage(page - 1)}
+                    >
+                        {t('Previous')}
+                    </Button>
+                    <span>
+                        {formatNumber(page)} /{' '}
+                        {formatNumber(query.data.meta.last_page)}
+                    </span>
+                    <Button
+                        variant="outline"
+                        disabled={page >= query.data.meta.last_page}
+                        onClick={() => setPage(page + 1)}
+                    >
+                        {t('Next')}
+                    </Button>
+                </div>
+            )}
         </div>
     );
 }

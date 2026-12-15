@@ -18,6 +18,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $telegram_chat_id
  * @property string|null $receipt_file_id
  * @property string|null $reviewed_by
+ * @property int|null $trainee_limit
+ * @property int|null $quantity
+ * @property int|null $unit_price
+ * @property string|null $receipt_path
+ * @property string|null $receipt_original_name
+ * @property string|null $review_note
+ * @property CarbonInterface|null $submitted_at
  * @property CarbonInterface|null $paid_at
  * @property CarbonInterface|null $rejected_at
  * @property CarbonInterface|null $created_at
@@ -39,6 +46,8 @@ class SubscriptionPayment extends Model
 
     public const MANUAL = 'manual';
 
+    public const CARD_TRANSFER = 'card_transfer';
+
     protected $guarded = [];
 
     protected function casts(): array
@@ -46,6 +55,10 @@ class SubscriptionPayment extends Model
         return [
             'amount' => 'integer',
             'period_days' => 'integer',
+            'trainee_limit' => 'integer',
+            'quantity' => 'integer',
+            'unit_price' => 'integer',
+            'submitted_at' => 'datetime',
             'paid_at' => 'datetime',
             'rejected_at' => 'datetime',
         ];
@@ -75,6 +88,13 @@ class SubscriptionPayment extends Model
             'reference' => $this->reference,
             'created_at' => $this->created_at?->toIso8601String(),
             'paid_at' => $this->paid_at?->toIso8601String(),
+            'trainee_limit' => $this->trainee_limit,
+            'quantity' => $this->quantity,
+            'unit_price' => $this->unit_price,
+            'submitted_at' => $this->submitted_at?->toIso8601String(),
+            'review_note' => $this->review_note,
+            'has_receipt' => $this->receipt_path !== null || $this->receipt_file_id !== null,
+            'receipt_url' => $this->receipt_path !== null ? '/fitnessos/billing/payments/'.$this->id.'/receipt' : null,
         ];
     }
 }

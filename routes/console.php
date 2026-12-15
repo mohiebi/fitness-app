@@ -92,7 +92,7 @@ Artisan::command('fitnessos:payments:confirm {reference}', function (string $ref
     return 0;
 })->purpose('Confirm a subscription payment by its reference (for receipts checked outside the bot)');
 
-Artisan::command('fitnessos:subscription:grant {email} {plan} {--days=30}', function (string $email, string $plan, SubscriptionPayments $payments) {
+Artisan::command('fitnessos:subscription:grant {email} {plan} {--days=30} {--quantity=1}', function (string $email, string $plan, SubscriptionPayments $payments) {
     $coach = User::query()->where('email', $email)->first();
     if ($coach === null || ! $coach->isCoach()) {
         $this->error("No coach with email {$email}.");
@@ -106,7 +106,7 @@ Artisan::command('fitnessos:subscription:grant {email} {plan} {--days=30}', func
         return 1;
     }
 
-    $payment = $payments->recordManual($coach, $plan, (int) $this->option('days'));
+    $payment = $payments->recordManual($coach, $plan, (int) $this->option('days'), 'cli', (int) $this->option('quantity'));
     $this->info("Recorded {$payment->reference}; subscription active until ".$coach->subscription()->first()?->endsAt()?->toDateString().'.');
 
     return 0;

@@ -62,14 +62,15 @@ class Preflight
         $check('Database suits several users at once', config('database.default') !== 'sqlite', 'SQLite is fine for a small start but serialises writes; plan a move to MySQL or PostgreSQL.', mustFix: false);
         $check('Uploaded photos are reachable', is_link(public_path('storage')) || is_dir(public_path('storage')), 'Run php artisan storage:link.');
 
-        $check('Telegram bot is configured', $this->telegram->enabled() && (string) config('fitnessos.telegram.bot_username') !== '', 'Set TELEGRAM_BOT_TOKEN and TELEGRAM_BOT_USERNAME.');
+        $usingTelegram = $this->telegram->enabled();
+        $check('Optional Telegram bot is configured', $usingTelegram && (string) config('fitnessos.telegram.bot_username') !== '', 'Set TELEGRAM_BOT_TOKEN and TELEGRAM_BOT_USERNAME to enable the optional bot.', mustFix: false);
         $secret = (string) config('fitnessos.telegram.webhook_secret');
-        $check('Telegram webhook secret is long and random', strlen($secret) >= 24, 'Set TELEGRAM_WEBHOOK_SECRET to at least 24 random characters (php artisan tinker: Str::random(40)).');
+        $check('Telegram webhook secret is long and random', ! $usingTelegram || strlen($secret) >= 24, 'Set TELEGRAM_WEBHOOK_SECRET to at least 24 random characters (php artisan tinker: Str::random(40)).');
         $admin = (string) config('fitnessos.telegram.admin_chat_id');
-        $check('Admin chat for payments and alerts is set', $admin !== '', 'Set TELEGRAM_ADMIN_CHAT_ID.');
+        $check('Admin chat for Telegram payments and alerts is set', ! $usingTelegram || $admin !== '', 'Set TELEGRAM_ADMIN_CHAT_ID.');
         $check('Admin chat is a private chat', $admin !== '' && ! str_starts_with($admin, '-'), 'A group chat id starts with "-": every member of the group could approve payments. Use your private chat id.', mustFix: false);
-        $check('Payment card is set', (string) config('fitnessos.payment_card.number') !== '', 'Set PAYMENT_CARD_NUMBER and PAYMENT_CARD_HOLDER.');
-        $check('Plan prices were changed from the placeholders', (int) config('fitnessos.plans.starter.price') !== 490000 || (int) config('fitnessos.plans.pro.price') !== 990000, 'Set FITNESSOS_STARTER_PRICE and FITNESSOS_PRO_PRICE to the real prices.', mustFix: false);
+        $check('Payment card is set', (string) config('fitnessos.payment_card.number') !== '' && (string) config('fitnessos.payment_card.holder') !== '', 'Set PAYMENT_CARD_NUMBER and PAYMENT_CARD_HOLDER.');
+        $check('Per-trainee price is positive', (int) config('fitnessos.trainee_price') > 0, 'Set FITNESSOS_TRAINEE_PRICE to the price per trainee in toman.');
         $check('AI assistant has a key', (string) config('services.openai.api_key') !== '' || (config('services.ai.provider') === 'anthropic' && (string) config('services.anthropic.api_key') !== ''), 'Set OPENAI_API_KEY (and OPENAI_BASE_URL for a gateway). The assistant is off without it.', mustFix: false);
 
         $beats = $this->health->run();

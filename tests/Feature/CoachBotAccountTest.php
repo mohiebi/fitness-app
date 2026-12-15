@@ -18,17 +18,17 @@ test('the subscription screen shows the plan, the trainee count and renew option
 
     $text = telegramTexts('4242')[0];
     expect($text)->toContain('Free trial')->toContain('Pro plan')->toContain('Trainees: 1 of unlimited');
-    expect(lastButtons('4242'))->toBe(['bill:pay:starter', 'bill:pay:pro']);
-    expect(collect(telegramCalls())->last()[1]['reply_markup']['inline_keyboard'][0][0]['text'])->toContain('490,000');
+    expect(lastButtons('4242'))->toBe(['bill:pay:per_trainee:1', 'bill:pay:bundle_10:1']);
+    expect(collect(telegramCalls())->last()[1]['reply_markup']['inline_keyboard'][0][0]['text'])->toContain('299,000');
 });
 
 test('a coach renews from Telegram and an admin approves the receipt', function () {
-    chatTap('4242', 'bill:pay:starter', 61);
+    chatTap('4242', 'bill:pay:per_trainee:1', 61);
 
     $payment = SubscriptionPayment::query()->firstOrFail();
-    expect($payment->plan)->toBe('starter')->and($payment->amount)->toBe(490000)->and($payment->telegram_chat_id)->toBe('4242');
+    expect($payment->plan)->toBe('per_trainee')->and($payment->amount)->toBe(299000)->and($payment->telegram_chat_id)->toBe('4242');
     $texts = telegramTexts('4242');
-    expect($texts[0])->toContain('490,000')->toContain('6037-9911-1111-2222')->toContain($payment->reference);
+    expect($texts[0])->toContain('299,000')->toContain('6037-9911-1111-2222')->toContain($payment->reference);
     expect(end($texts))->toContain('Waiting for your receipt');
 
     telegramUpdate(['message' => ['chat' => ['id' => 4242, 'type' => 'private'], 'photo' => [['file_id' => 'receipt-1']]]]);
@@ -36,22 +36,22 @@ test('a coach renews from Telegram and an admin approves the receipt', function 
 
     chatTap('-1001', 'pay:approve:'.$payment->id);
     expect($payment->fresh()->status)->toBe(SubscriptionPayment::PAID);
-    expect($this->coach->subscription()->first()->plan)->toBe('starter');
+    expect($this->coach->subscription()->first()->plan)->toBe('per_trainee');
 
     chatText('4242', '/billing');
-    expect(collect(telegramTexts('4242'))->last())->toContain('Starter plan until');
+    expect(collect(telegramTexts('4242'))->last())->toContain('Per trainee plan until');
 });
 
 test('renewing twice reuses the open payment and it can be canceled', function () {
-    chatTap('4242', 'bill:pay:pro');
-    chatTap('4242', 'bill:pay:pro');
+    chatTap('4242', 'bill:pay:bundle_10:1');
+    chatTap('4242', 'bill:pay:bundle_10:1');
     expect(SubscriptionPayment::count())->toBe(1);
 
     $payment = SubscriptionPayment::query()->firstOrFail();
     chatTap('4242', 'bill:cancel:'.$payment->id);
 
     expect($payment->fresh()->status)->toBe(SubscriptionPayment::CANCELED);
-    expect(lastButtons('4242'))->toContain('bill:pay:starter');
+    expect(lastButtons('4242'))->toContain('bill:pay:per_trainee:1');
 });
 
 test("a coach cannot cancel another coach's payment or pay for an unknown plan", function () {
@@ -71,7 +71,7 @@ test('without a payment card the bot sends coaches to support', function () {
     chatText('4242', '/billing');
 
     expect(telegramTexts('4242')[0])->toContain('not available yet');
-    expect(lastButtons('4242'))->not->toContain('bill:pay:starter');
+    expect(lastButtons('4242'))->not->toContain('bill:pay:per_trainee:1');
 });
 
 test('a lapsed subscription is explained', function () {

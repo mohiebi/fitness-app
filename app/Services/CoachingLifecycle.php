@@ -59,6 +59,7 @@ class CoachingLifecycle
         $this->ensureCoachOwns($coaching, $coach);
 
         DB::transaction(function () use ($coaching, $coach): void {
+            User::query()->whereKey($coach->id)->lockForUpdate()->firstOrFail();
             $trainee = $this->lockTrainee($coaching->trainee);
             $coaching->refresh();
 
@@ -135,6 +136,13 @@ class CoachingLifecycle
     public function startDirect(User $coach, User $trainee): Coaching
     {
         return DB::transaction(function () use ($coach, $trainee): Coaching {
+            User::query()->whereKey($coach->id)->lockForUpdate()->firstOrFail();
+            $lockedTrainee = $this->lockTrainee($trainee);
+            abort_unless($coach->isCoach() && $lockedTrainee->isTrainee() && $lockedTrainee->coach_id === null, 422);
+            $limit = $coach->coachProfile?->traineeLimit() ?? $this->subscriptions->traineeLimit($coach);
+            if ($limit !== null && User::query()->where('role', 'client')->where('coach_id', $coach->id)->count() >= $limit) {
+                $this->fail(__('You have reached your maximum number of trainees.'));
+            }
             $trainee->forceFill(['coach_id' => $coach->id])->save();
 
             return Coaching::create([
