@@ -102,3 +102,36 @@ test('sessions older than a week do not count toward this week\'s adherence', fu
     expect($weeks[0]['done'])->toBe(0);
     expect($weeks[1]['done'])->toBe(1);
 });
+
+test('unchecked prefilled sets cannot create a session or increase adherence', function () {
+    $sets = array_map(fn (array $set) => [...$set, 'completed' => false], logPayload()['sets']);
+    $this->actingAs($this->trainee)->postJson('/fitnessos/workout-logs', logPayload([
+        'plan_day_id' => $this->dayA->id, 'sets' => $sets,
+    ]))->assertUnprocessable()->assertJsonValidationErrors('sets');
+
+    $this->assertDatabaseCount('workout_logs', 0);
+    $this->assertDatabaseCount('workout_log_sets', 0);
+    expect(app(TrainingPlans::class)->adherence($this->trainee)['weeks'][0]['done'])->toBe(0);
+});
+
+test('mixed workout payloads save only completed sets and preserve their set numbers', function () {
+    $sets = logPayload()['sets'];
+    $sets[0]['completed'] = false;
+    $this->actingAs($this->trainee)->postJson('/fitnessos/workout-logs', logPayload([
+        'plan_day_id' => $this->dayA->id, 'sets' => $sets,
+    ]))->assertCreated()->assertJsonCount(1, 'log.sets')
+        ->assertJsonPath('log.sets.0.set_number', 2)
+        ->assertJsonPath('log.sets.0.completed', true)
+        ->assertJsonPath('log.sets.0.weight_kg', 62.5);
+
+    $this->assertDatabaseCount('workout_log_sets', 1);
+    expect(app(TrainingPlans::class)->adherence($this->trainee)['weeks'][0]['done'])->toBe(1);
+});
+
+test('free sessions also reject all unchecked sets', function () {
+    $sets = array_map(fn (array $set) => [...$set, 'completed' => false], logPayload()['sets']);
+    $this->actingAs($this->trainee)->postJson('/fitnessos/workout-logs', logPayload([
+        'title' => 'Free workout', 'sets' => $sets,
+    ]))->assertUnprocessable()->assertJsonValidationErrors('sets');
+    $this->assertDatabaseCount('workout_logs', 0);
+});

@@ -1398,4 +1398,13 @@ export const fa: Record<string, string> = {
         'رسید از تلگرام ارسال شده است. آن را در گفتگوی تلگرام مدیر بررسی کنید.',
     'Approve payment': 'تأیید پرداخت',
     'Reject payment': 'رد پرداخت',
+    'This browser cannot save your workout draft. Keep this page open until you finish.':
+        'این مرورگر نمی‌تواند پیش‌نویس تمرین را ذخیره کند. تا پایان تمرین این صفحه را باز نگه دارید.',
+    'Your unfinished workout was restored. Changes are saved in this browser.':
+        'تمرین ناتمام شما بازیابی شد. تغییرات در همین مرورگر ذخیره می‌شوند.',
+    'Your unfinished workout is saved in this browser.':
+        'تمرین ناتمام شما در همین مرورگر ذخیره می‌شود.',
+    'Back to workouts': 'بازگشت به تمرین‌ها',
+    'Discard this unfinished workout?': 'این تمرین ناتمام حذف شود؟',
+    'Discard workout draft': 'حذف پیش‌نویس تمرین',
 };

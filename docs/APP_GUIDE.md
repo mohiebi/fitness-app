@@ -2,7 +2,7 @@
 
 **Architecture · Interface design · Features · Data · Operations**
 
-> Based on the checked-out source on **14 December 2026**. This describes what the repository implements; it does not certify that integrations are configured or deployed. Diagrams render in GitHub and Markdown viewers with Mermaid support. Paths are relative to the repository root.
+> Based on the checked-out source on **15 December 2026**. This describes what the repository implements; it does not certify that integrations are configured or deployed. Diagrams render in GitHub and Markdown viewers with Mermaid support. Paths are relative to the repository root.
 
 FitnessOS connects trainees with coaches and gives them a shared place for training plans, workout logs, weekly check-ins and messages. Coaches pay the platform for trainee capacity. The interface is Persian-first and right-to-left, with English support.
 
@@ -182,16 +182,16 @@ COACH ON DESKTOP                       TRAINEE ON MOBILE
        RTL sidebar shown right       └─────────────────────┘
 ```
 
-| UX rule           | Implementation                                                                                       |
-| ----------------- | ---------------------------------------------------------------------------------------------------- |
-| Persian first     | `APP_LOCALE=fa`, RTL document direction, Persian digits and Jalali date formatting                   |
-| English supported | `APP_LOCALE=en`; frontend strings go through `t()`, server strings through `__()`                    |
-| Layout mirrors    | Logical spacing classes and Radix `DirectionProvider`                                                |
-| Shared app shell  | Desktop sidebar, responsive navigation and trainee mobile tabs                                       |
-| Clear feedback    | Loading, empty, retry/error and busy states on core workflows                                        |
-| Reusable controls | Shared cards, badges, buttons, dialogs, tabs, inputs and labels                                      |
-| Charts            | Recharts; distinguish real trainee/check-in data from demo coach progress screens                    |
-| Draft recovery    | Check-in drafts are stored per account in browser storage; unfinished workout recovery remains a gap |
+| UX rule           | Implementation                                                                                                                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Persian first     | `APP_LOCALE=fa`, RTL document direction, Persian digits and Jalali date formatting                                                                                             |
+| English supported | `APP_LOCALE=en`; frontend strings go through `t()`, server strings through `__()`                                                                                              |
+| Layout mirrors    | Logical spacing classes and Radix `DirectionProvider`                                                                                                                          |
+| Shared app shell  | Desktop sidebar, responsive navigation and trainee mobile tabs                                                                                                                 |
+| Clear feedback    | Loading, empty, retry/error and busy states on core workflows                                                                                                                  |
+| Reusable controls | Shared cards, badges, buttons, dialogs, tabs, inputs and labels                                                                                                                |
+| Charts            | Recharts; distinguish real trainee/check-in data from demo coach progress screens                                                                                              |
+| Draft recovery    | Check-ins and unfinished workouts are saved per account in browser storage; workout drafts also belong to a specific plan/day and are cleared after saving or explicit discard |
 
 Frontend translations live in [`locales/fa.ts`](../resources/js/fitnessos/locales/fa.ts); server translations live in [`lang/fa.json`](../lang/fa.json) and [`lang/fa`](../lang/fa). Localization tests flag missing translations. Reusable UI primitives do not, by themselves, mean the entire app has passed an accessibility audit.
 
@@ -509,7 +509,7 @@ CI runs the repository checks through GitHub Actions. Relevant suites include co
 | Demo nutrition/content/resources/coach progress | These screens need backend/product work before being treated as complete features                                                      |
 | Manual card-transfer verification               | An admin must compare the receipt with the actual bank transaction                                                                     |
 | No prorated mid-period capacity changes         | Support handles upgrades/downgrades during active paid periods                                                                         |
-| No persistent unfinished workout recovery       | A disrupted session can lose unsaved work                                                                                              |
+| Browser-local workout recovery                  | Drafts survive refresh on this browser; cross-device recovery is not available, and restricted/full browser storage shows a warning    |
 | Numeric workout set logging                     | Dedicated time/distance tracking is not implemented                                                                                    |
 | Optional external services                      | Real email, Telegram and AI behavior depends on deployment/configuration and live verification                                         |
 | Browser upload rollout check                    | Payment documentation records a stalled file-picker tool; integration tests cover uploads, but the manual browser upload check remains |

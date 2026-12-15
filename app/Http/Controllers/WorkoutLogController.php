@@ -87,7 +87,11 @@ class WorkoutLogController extends Controller
             }
         }
 
-        $sets = $request->collect('sets');
+        $sets = $request->collect('sets')
+            ->filter(fn (array $set) => (bool) ($set['completed'] ?? true))->values();
+        if ($sets->isEmpty()) {
+            throw ValidationException::withMessages(['sets' => __('Tick at least one set you finished.')]);
+        }
         $exerciseIds = $sets->pluck('exercise_id')->unique();
         $available = Exercise::query()->whereIn('id', $exerciseIds);
         if ($day !== null) {
@@ -119,7 +123,7 @@ class WorkoutLogController extends Controller
                 'set_number' => $set['set_number'],
                 'reps' => $set['reps'] ?? null,
                 'weight_kg' => $set['weight_kg'] ?? null,
-                'completed' => $set['completed'] ?? true,
+                'completed' => true,
             ])->all());
 
             return $log;

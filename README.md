@@ -84,6 +84,7 @@ Public pages include `/`, `/coaches`, `/coaches/{slug}`, `/about`, `/resources`,
 - A plan belongs to a coach and, optionally, a trainee. A plan without a trainee is a template. Coaches build plans at `/dashboard/workouts`, can start a trainee's plan from a template, and activate it. A trainee has one active plan; activating a new one archives the previous one.
 - Saving a plan updates days and exercises in place when they keep their ids, so logged sessions stay linked to them.
 - Trainees follow the active plan at `/app/workout` and log each set. Sessions store a copy of the exercise names, so history survives plan edits and deletion, and sessions stay with the trainee after coaching ends.
+- Only sets explicitly marked done in the workout logger are submitted. The server drops unchecked sets and rejects sessions with none completed. Unfinished workouts are saved in this browser per account, plan and workout day, including reps, weights, completion flags and session details. Returning or refreshing restores the draft; saving or explicitly discarding removes it. Changed exercise prescriptions do not reuse an incompatible draft, and unavailable browser storage shows a warning.
 - Adherence compares sessions logged in each rolling 7-day window with the number of training days in the active plan. Coaches see it, with recent sessions, in the Training tab of a trainee's page.
 
 ### AI assistant (coaches only)
